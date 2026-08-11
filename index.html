@@ -350,8 +350,8 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
    Supabase → Project Settings → API
    URL del proyecto  y  clave pública "anon"
    ══════════════════════════════════════════════════════════════ */
-const SUPABASE_URL = 'https://kabydgoxyismjyxciedu.supabase.co';   // ← pega tu Project URL
-const SUPABASE_KEY = 'sb_publishable_PtyiJ0NQCL4az-Rxsx013Q_NTvFEeHj';                // ← pega tu anon public key
+const SUPABASE_URL = 'https://kabydgoxyismjyxciedu.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_PtyiJ0NQCL4az-Rxsx013Q_NTvFEeHj';
 
 /* ── Ajustes de partida ─────────────────────────────────────── */
 const TURN_SECONDS   = 20;    // segundos por turno
@@ -509,7 +509,12 @@ async function enterRoom(){
 }
 
 function subscribe(){
-  const ch = sb.channel('sala:' + S.room.code, { config: { presence: { key: S.meId } } });
+  // broadcast.self:true es la clave: sin esto, el anfitrión nunca recibe
+  // sus propios eventos 'answer' (solo los de los demás), así que su respuesta
+  // se quedaba sin resolver hasta que el temporizador la marcaba como timeout.
+  const ch = sb.channel('sala:' + S.room.code, {
+    config: { broadcast: { self: true }, presence: { key: S.meId } }
+  });
 
   // — jugadores: altas, bajas y fichas ganadas —
   ch.on('postgres_changes',
@@ -828,8 +833,10 @@ async function hostResolve(a){
 
   const payload = { playerId: a.playerId, choice: a.choice, correctIndex: q.correct_index,
                     correct, timeout: !!a.timeout, categoryId: catId };
+  // Con broadcast.self:true, este mismo evento vuelve también al anfitrión
+  // a través del listener 'reveal' de más abajo — no hace falta pintar aquí
+  // además, así solo hay un lugar que decide cómo se ve el resultado.
   await S.channel.send({ type:'broadcast', event:'reveal', payload });
-  renderReveal(payload);
 
   // ¿ganó?
   if (wedges.length >= WEDGES_TO_WIN){
