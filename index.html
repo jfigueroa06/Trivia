@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Sextante — Trivia en mesa, en tiempo real</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   SEXTANTE · sistema de diseño
+   Paleta: fieltro de mesa de juego + fichas de baquelita
+   ============================================================ */
+:root{
+  --felt:#101A2E;          /* fieltro profundo */
+  --felt-deep:#0A1120;     /* sombra de tablero */
+  --bone:#F2EADC;          /* cartulina */
+  --bone-dim:#C9BFAE;
+  --ink:#131A26;           /* texto sobre cartulina */
+  --brass:#C9A227;         /* filo metálico */
+  --danger:#E4572E;
+
+  /* fichas — una por categoría */
+  --c-geo:#2D8AC7;
+  --c-his:#E8B33A;
+  --c-art:#8A6BC1;
+  --c-cie:#2FA98F;
+  --c-dep:#E4572E;
+  --c-esp:#D6467E;
+
+  --display:'Bricolage Grotesque', system-ui, sans-serif;
+  --body:'DM Sans', system-ui, sans-serif;
+  --mono:'Space Mono', ui-monospace, monospace;
+
+  --r:14px;
+  --gap:clamp(14px, 3.5vw, 22px);
+}
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+
+html,body{height:100%}
+body{
+  font-family:var(--body);
+  background:var(--felt-deep);
+  color:var(--bone);
+  min-height:100dvh;
+  display:flex;
+  flex-direction:column;
+  overflow-x:hidden;
+}
+/* textura de fieltro: puntos finos + viñeta */
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(201,162,39,.14), transparent 55%),
+    radial-gradient(ellipse at 50% 110%, rgba(0,0,0,.6), transparent 60%),
+    repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,.012) 0deg 2deg, transparent 2deg 4deg);
+  background-color:var(--felt);
+}
+
+.wrap{position:relative;z-index:1;width:100%;max-width:760px;margin:0 auto;padding:clamp(18px,4vw,32px) clamp(14px,4vw,26px) 48px;flex:1;display:flex;flex-direction:column}
+
+/* ---------- tipografía ---------- */
+h1,h2,h3{font-family:var(--display);font-weight:800;line-height:.95;letter-spacing:-.02em}
+.eyebrow{font-family:var(--mono);font-size:.68rem;letter-spacing:.22em;text-transform:uppercase;color:var(--bone-dim)}
+
+/* ---------- marca ---------- */
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:clamp(20px,5vw,38px)}
+.brand svg{width:38px;height:38px;flex:none}
+.brand .name{font-family:var(--display);font-weight:800;font-size:1.35rem;letter-spacing:-.03em}
+.brand .tag{font-family:var(--mono);font-size:.6rem;letter-spacing:.2em;text-transform:uppercase;color:var(--bone-dim);margin-top:2px}
+
+/* ---------- pantallas ---------- */
+.screen{display:none;flex-direction:column;gap:var(--gap);animation:rise .4s cubic-bezier(.2,.8,.2,1) both}
+.screen.on{display:flex}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* ---------- superficies ---------- */
+.card{
+  background:var(--bone);color:var(--ink);border-radius:var(--r);
+  padding:clamp(18px,4.5vw,26px);
+  box-shadow:0 1px 0 rgba(255,255,255,.5) inset, 0 18px 34px -22px rgba(0,0,0,.9);
+}
+.panel{
+  background:rgba(255,255,255,.045);border:1px solid rgba(242,234,220,.12);
+  border-radius:var(--r);padding:clamp(16px,4vw,22px);
+}
+
+/* ---------- hero de entrada ---------- */
+.hero h1{font-size:clamp(2.6rem,11vw,4.2rem);color:var(--bone)}
+.hero h1 em{font-style:normal;color:var(--brass)}
+.hero p{color:var(--bone-dim);max-width:42ch;margin-top:12px;font-size:.98rem}
+
+/* ---------- formularios ---------- */
+label{display:block;font-family:var(--mono);font-size:.66rem;letter-spacing:.18em;text-transform:uppercase;color:var(--bone-dim);margin-bottom:8px}
+input{
+  width:100%;font-family:var(--body);font-size:1.05rem;color:var(--bone);
+  background:rgba(0,0,0,.28);border:1px solid rgba(242,234,220,.18);
+  border-radius:10px;padding:14px 16px;transition:border-color .15s, background .15s;
+}
+input::placeholder{color:rgba(242,234,220,.32)}
+input:focus{outline:none;border-color:var(--brass);background:rgba(0,0,0,.4)}
+input.code-input{font-family:var(--mono);font-size:1.9rem;font-weight:700;letter-spacing:.42em;text-transform:uppercase;text-align:center;padding-left:.42em}
+.field + .field{margin-top:16px}
+
+/* ---------- botones ---------- */
+button{font-family:var(--body);cursor:pointer;border:none;transition:transform .12s, filter .15s, opacity .15s}
+button:active:not(:disabled){transform:translateY(2px)}
+button:disabled{cursor:not-allowed;opacity:.45}
+button:focus-visible, input:focus-visible, .opt:focus-visible{outline:3px solid var(--brass);outline-offset:3px}
+
+.btn{
+  width:100%;padding:16px 20px;border-radius:11px;font-size:1rem;font-weight:700;
+  background:var(--brass);color:#1B1503;
+  box-shadow:0 4px 0 #8E7118;
+}
+.btn:active:not(:disabled){box-shadow:0 2px 0 #8E7118}
+.btn.ghost{background:transparent;color:var(--bone);border:1px solid rgba(242,234,220,.24);box-shadow:none}
+.btn.ghost:hover{background:rgba(242,234,220,.07)}
+.btn.small{width:auto;padding:10px 16px;font-size:.85rem;border-radius:9px;box-shadow:none}
+
+.split{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+@media (max-width:420px){.split{grid-template-columns:1fr}}
+
+/* ---------- código de sala ---------- */
+.roomcode{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+}
+.roomcode .val{font-family:var(--mono);font-weight:700;font-size:clamp(2.4rem,12vw,3.4rem);letter-spacing:.2em;color:var(--brass);line-height:1}
+
+/* ---------- lista de jugadores ---------- */
+.players{display:flex;flex-direction:column;gap:10px}
+.player{
+  display:flex;align-items:center;gap:14px;
+  background:rgba(0,0,0,.24);border:1px solid rgba(242,234,220,.1);
+  border-radius:12px;padding:12px 14px;
+  animation:rise .3s ease both;
+}
+.player.turn{border-color:var(--brass);background:rgba(201,162,39,.12)}
+.player .nm{font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.player .meta{font-family:var(--mono);font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:var(--bone-dim)}
+.dot{width:7px;height:7px;border-radius:50%;background:#3EDC81;flex:none;box-shadow:0 0 8px #3EDC81}
+.dot.off{background:#66707F;box-shadow:none}
+.medallion{width:44px;height:44px;flex:none}
+
+/* ---------- juego ---------- */
+.turnbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.turnbar .who{font-family:var(--display);font-weight:800;font-size:clamp(1.15rem,4.6vw,1.5rem)}
+.turnbar .who.mine{color:var(--brass)}
+
+.catchip{
+  display:inline-flex;align-items:center;gap:9px;padding:7px 14px;border-radius:999px;
+  font-family:var(--mono);font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;font-weight:700;
+  background:var(--cat,#888);color:#0B0F18;
+}
+.catchip.spin{animation:flick .09s steps(1) infinite}
+@keyframes flick{50%{filter:brightness(1.5)}}
+
+.timer{height:9px;border-radius:99px;background:rgba(0,0,0,.4);overflow:hidden;position:relative}
+.timer i{display:block;height:100%;width:100%;background:var(--brass);transform-origin:left;transition:transform .1s linear, background .3s}
+.timer.low i{background:var(--danger)}
+.timer-num{font-family:var(--mono);font-weight:700;font-size:.8rem;color:var(--bone-dim);text-align:right;margin-top:6px}
+.timer-num.low{color:var(--danger)}
+
+.qtext{font-family:var(--display);font-weight:700;font-size:clamp(1.3rem,5.4vw,1.8rem);line-height:1.18;letter-spacing:-.015em}
+
+.opts{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.opt{
+  display:flex;align-items:center;gap:14px;text-align:left;width:100%;
+  background:var(--bone);color:var(--ink);border-radius:12px;padding:15px 16px;
+  font-size:1rem;font-weight:500;line-height:1.3;
+  box-shadow:0 3px 0 rgba(0,0,0,.35);
+}
+.opt .key{
+  font-family:var(--mono);font-weight:700;font-size:.8rem;flex:none;
+  width:26px;height:26px;border-radius:7px;display:grid;place-items:center;
+  background:var(--ink);color:var(--bone);
+}
+.opt:hover:not(:disabled){filter:brightness(1.04)}
+.opt.right{background:#2FA98F;color:#04140F}
+.opt.right .key{background:#04140F;color:#2FA98F}
+.opt.wrong{background:#E4572E;color:#1B0803}
+.opt.wrong .key{background:#1B0803;color:#E4572E}
+.opt.dim{opacity:.5}
+
+.verdict{font-family:var(--display);font-weight:800;font-size:1.05rem;text-align:center;padding:12px;border-radius:11px}
+.verdict.ok{background:rgba(47,169,143,.18);color:#5FE0C4}
+.verdict.no{background:rgba(228,87,46,.16);color:#FF9877}
+.verdict.wait{background:rgba(242,234,220,.07);color:var(--bone-dim);font-family:var(--body);font-weight:500}
+
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.slot{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.24);border:1px solid rgba(242,234,220,.1);border-radius:12px;padding:10px}
+.slot.turn{border-color:var(--brass);background:rgba(201,162,39,.12)}
+.slot .nm{font-size:.86rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot .cnt{font-family:var(--mono);font-size:.6rem;color:var(--bone-dim);letter-spacing:.12em}
+
+/* ---------- final ---------- */
+.crown{font-family:var(--display);font-weight:800;font-size:clamp(2rem,9vw,3rem);color:var(--brass);line-height:1}
+
+/* ---------- utilidades ---------- */
+.muted{color:var(--bone-dim);font-size:.88rem;line-height:1.5}
+.err{color:#FF9877;font-size:.86rem;min-height:1.2em;margin-top:10px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.spread{justify-content:space-between}
+.hidden{display:none !important}
+.legend{display:flex;flex-wrap:wrap;gap:8px}
+.legend span{font-family:var(--mono);font-size:.58rem;letter-spacing:.12em;text-transform:uppercase;padding:4px 9px;border-radius:99px;color:#0B0F18;font-weight:700}
+
+.toast{
+  position:fixed;left:50%;bottom:22px;transform:translate(-50%,140%);
+  background:var(--bone);color:var(--ink);padding:12px 20px;border-radius:99px;
+  font-weight:700;font-size:.9rem;z-index:50;box-shadow:0 14px 30px -12px rgba(0,0,0,.9);
+  transition:transform .3s cubic-bezier(.2,.8,.2,1);max-width:88vw;text-align:center;
+}
+.toast.on{transform:translate(-50%,0)}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms !important;transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ══════════════ MARCA ══════════════ -->
+  <header class="brand">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <g transform="translate(50,50)">
+        <polygon points="0,0 0,-42 36,-21" fill="#2D8AC7"/>
+        <polygon points="0,0 36,-21 36,21"  fill="#E8B33A"/>
+        <polygon points="0,0 36,21 0,42"    fill="#8A6BC1"/>
+        <polygon points="0,0 0,42 -36,21"   fill="#2FA98F"/>
+        <polygon points="0,0 -36,21 -36,-21" fill="#E4572E"/>
+        <polygon points="0,0 -36,-21 0,-42" fill="#D6467E"/>
+        <circle r="9" fill="#0A1120"/>
+      </g>
+    </svg>
+    <div>
+      <div class="name">Sextante</div>
+      <div class="tag">Seis quesitos · un ganador</div>
+    </div>
+  </header>
+
+  <!-- ══════════════ 1. ENTRADA ══════════════ -->
+  <section id="s-entry" class="screen on">
+    <div class="hero">
+      <h1>Seis categorías.<br>Un solo <em>tablero</em>.</h1>
+      <p>Cada quien en su teléfono, todos en la misma partida. Crea una sala, reparte el código de cuatro letras y responde cuando te toque el turno.</p>
+    </div>
+
+    <div class="panel">
+      <div class="field">
+        <label for="in-name">Tu nombre en la mesa</label>
+        <input id="in-name" maxlength="16" placeholder="Ada" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="in-code">Código de sala (solo para unirte)</label>
+        <input id="in-code" class="code-input" maxlength="4" placeholder="ABCD" autocomplete="off" inputmode="latin" />
+      </div>
+      <div class="err" id="entry-err"></div>
+      <div class="split" style="margin-top:18px">
+        <button class="btn" id="btn-create">Crear sala</button>
+        <button class="btn ghost" id="btn-join">Unirme</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="eyebrow" style="margin-bottom:12px">Las seis fichas</div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </section>
+
+  <!-- ══════════════ 2. LOBBY ══════════════ -->
+  <section id="s-lobby" class="screen">
+    <div class="card">
+      <div class="roomcode">
+        <div>
+          <div class="eyebrow" style="color:#7A705F">Código de sala</div>
+          <div class="val" id="lobby-code">····</div>
+        </div>
+        <button class="btn small" id="btn-copy" style="background:var(--ink);color:var(--bone)">Copiar código</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="row spread" style="margin-bottom:14px">
+        <div class="eyebrow">En la mesa</div>
+        <div class="eyebrow" id="lobby-count">0 jugadores</div>
+      </div>
+      <div class="players" id="lobby-players"></div>
+      <p class="muted" style="margin-top:16px" id="lobby-hint">Esperando a que el anfitrión reparta.</p>
+    </div>
+
+    <button class="btn hidden" id="btn-start">Repartir y empezar</button>
+    <button class="btn ghost" id="btn-leave-lobby">Salir de la sala</button>
+  </section>
+
+  <!-- ══════════════ 3. JUEGO ══════════════ -->
+  <section id="s-game" class="screen">
+    <div class="panel">
+      <div class="turnbar" style="margin-bottom:14px">
+        <div class="who" id="turn-who">—</div>
+        <div class="catchip" id="cat-chip" style="--cat:#666">···</div>
+      </div>
+      <div class="timer" id="timer-bar"><i></i></div>
+      <div class="timer-num" id="timer-num">20s</div>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow" id="q-eyebrow" style="color:#7A705F;margin-bottom:12px">Pregunta 1</div>
+      <p class="qtext" id="q-text">Preparando la primera pregunta…</p>
+      <div class="opts" id="q-opts"></div>
+    </div>
+
+    <div class="verdict wait" id="verdict">Esperando respuesta…</div>
+
+    <div class="panel">
+      <div class="eyebrow" style="margin-bottom:12px">Tablero</div>
+      <div class="board" id="board"></div>
+    </div>
+
+    <button class="btn ghost" id="btn-leave-game">Abandonar partida</button>
+  </section>
+
+  <!-- ══════════════ 4. FINAL ══════════════ -->
+  <section id="s-over" class="screen">
+    <div class="card" style="text-align:center">
+      <div class="eyebrow" style="color:#7A705F">Partida terminada</div>
+      <div class="crown" id="winner-name" style="margin:10px 0 4px">—</div>
+      <p style="color:#5A5245" id="winner-sub">completó las seis fichas.</p>
+      <div id="winner-medal" style="display:flex;justify-content:center;margin-top:18px"></div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow" style="margin-bottom:12px">Marcador final</div>
+      <div class="players" id="final-players"></div>
+    </div>
+    <button class="btn" id="btn-again">Volver al inicio</button>
+  </section>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+/* ══════════════════════════════════════════════════════════════
+   ①  CREDENCIALES  ·  PEGA AQUÍ LAS TUYAS
+   Supabase → Project Settings → API
+   URL del proyecto  y  clave pública "anon"
+   ══════════════════════════════════════════════════════════════ */
+const SUPABASE_URL = 'https://TU-PROYECTO.supabase.co';   // ← pega tu Project URL
+const SUPABASE_KEY = 'TU_ANON_PUBLIC_KEY';                // ← pega tu anon public key
+
+/* ── Ajustes de partida ─────────────────────────────────────── */
+const TURN_SECONDS   = 20;    // segundos por turno
+const REVEAL_MS      = 3000;  // pausa mostrando la respuesta correcta
+const WEDGES_TO_WIN  = 6;     // fichas necesarias para ganar
+const PLAY_AGAIN     = true;  // acertar = repites turno (regla clásica)
+
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  realtime: { params: { eventsPerSecond: 20 } }
+});
+
+/* ══════════════ ESTADO LOCAL ══════════════ */
+const S = {
+  room: null,        // fila de rooms
+  meId: null,        // uuid en room_players
+  isHost: false,
+  players: [],       // filas de room_players ordenadas
+  cats: [],          // categorías
+  catsById: {},
+  question: null,    // pregunta activa
+  channel: null,
+  online: new Set(), // ids presentes
+  answered: false,   // ya respondí este turno
+  phase: 'idle',     // idle | question | reveal
+  tick: null,
+  hostTimeout: null,
+  answersSeen: new Set()
+};
+
+/* ══════════════ ATAJOS ══════════════ */
+const $ = s => document.querySelector(s);
+const el = (t, c) => { const n = document.createElement(t); if (c) n.className = c; return n; };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+function show(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  window.scrollTo({top:0, behavior:'instant'});
+}
+let toastT;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600);
+}
+function fail(msg){ $('#entry-err').textContent = msg; }
+
+/* ══════════════ MEDALLÓN DE FICHAS (elemento firma) ══════════════
+   Hexágono de seis cuñas: cada categoría ganada se enciende.       */
+function medallion(wedges, size = 44){
+  const w = new Set(wedges || []);
+  const R = 42, cx = 50, cy = 50;
+  const pt = i => {
+    const a = (-90 + i * 60) * Math.PI / 180;
+    return [cx + R * Math.cos(a), cy + R * Math.sin(a)];
+  };
+  let paths = '';
+  S.cats.forEach((c, i) => {
+    const [x1,y1] = pt(i), [x2,y2] = pt((i+1) % 6);
+    const has = w.has(c.slug);
+    paths += `<polygon points="${cx},${cy} ${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}"
+      fill="${has ? c.color : 'rgba(255,255,255,.05)'}"
+      stroke="rgba(242,234,220,${has ? .35 : .18})" stroke-width="1.5"/>`;
+  });
+  return `<svg class="medallion" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">
+    ${paths}<circle cx="50" cy="50" r="9" fill="#0A1120" stroke="rgba(242,234,220,.25)" stroke-width="1.5"/></svg>`;
+}
+
+/* ══════════════ ARRANQUE ══════════════ */
+init();
+async function init(){
+  if (SUPABASE_URL.includes('TU-PROYECTO')) {
+    fail('Falta configurar SUPABASE_URL y SUPABASE_KEY dentro del <script> de este archivo.');
+  }
+  const { data, error } = await sb.from('categories').select('*').order('sort_order');
+  if (error){ fail('No se pudo leer el catálogo: ' + error.message); return; }
+  S.cats = data || [];
+  S.catsById = Object.fromEntries(S.cats.map(c => [c.id, c]));
+  $('#legend').innerHTML = S.cats.map(c =>
+    `<span style="background:${c.color}">${esc(c.name)}</span>`).join('');
+
+  // Prellenar código si viene por URL: index.html#ABCD
+  const h = location.hash.replace('#','').toUpperCase();
+  if (/^[A-Z]{4}$/.test(h)) $('#in-code').value = h;
+}
+
+/* ══════════════ CREAR / UNIRSE ══════════════ */
+$('#btn-create').onclick = () => guard(createRoom);
+$('#btn-join').onclick   = () => guard(joinRoom);
+$('#in-code').addEventListener('input', e => {
+  e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
+});
+$('#in-name').addEventListener('keydown', e => { if (e.key === 'Enter') guard(joinRoom); });
+$('#in-code').addEventListener('keydown', e => { if (e.key === 'Enter') guard(joinRoom); });
+
+async function guard(fn){
+  fail('');
+  const name = $('#in-name').value.trim();
+  if (name.length < 2) return fail('Escribe un nombre de al menos 2 letras.');
+  $('#btn-create').disabled = $('#btn-join').disabled = true;
+  try { await fn(name); }
+  catch(e){ fail(e.message || String(e)); }
+  finally { $('#btn-create').disabled = $('#btn-join').disabled = false; }
+}
+
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // sin I ni O para no confundir
+const randCode = () => Array.from({length:4}, () => LETTERS[Math.floor(Math.random()*LETTERS.length)]).join('');
+
+async function createRoom(name){
+  let room = null, err = null;
+  for (let i = 0; i < 6 && !room; i++){                    // reintenta si el código ya existe
+    const { data, error } = await sb.from('rooms')
+      .insert({ code: randCode(), status: 'lobby' }).select().single();
+    if (error){ err = error; if (!/duplicate|unique/i.test(error.message)) break; }
+    else room = data;
+  }
+  if (!room) throw new Error('No se pudo crear la sala: ' + (err?.message || 'inténtalo otra vez'));
+
+  const me = await addPlayer(room.id, name, true);
+  const { data: upd } = await sb.from('rooms')
+    .update({ host_id: me.id }).eq('id', room.id).select().single();
+
+  S.room = upd || room; S.meId = me.id; S.isHost = true;
+  await enterRoom();
+}
+
+async function joinRoom(name){
+  const code = $('#in-code').value.trim().toUpperCase();
+  if (!/^[A-Z]{4}$/.test(code)) return fail('El código son 4 letras, como ABCD.');
+
+  const { data: room, error } = await sb.from('rooms').select('*').eq('code', code).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!room) return fail('No hay ninguna sala con el código ' + code + '.');
+  if (room.status === 'finished') return fail('Esa partida ya terminó. Pide un código nuevo.');
+
+  const me = await addPlayer(room.id, name, false);
+  S.room = room; S.meId = me.id; S.isHost = room.host_id === me.id;
+  await enterRoom();
+  if (room.status === 'playing') toast('Te uniste con la partida en marcha');
+}
+
+async function addPlayer(roomId, name, isHost){
+  const { data, error } = await sb.from('room_players')
+    .insert({ room_id: roomId, player_name: name, is_host: isHost, wedges: [] })
+    .select().single();
+  if (error) throw new Error('No se pudo entrar: ' + error.message);
+  return data;
+}
+
+/* ══════════════ CANAL EN TIEMPO REAL ══════════════ */
+async function enterRoom(){
+  $('#lobby-code').textContent = S.room.code;
+  location.hash = S.room.code;
+  await loadPlayers();
+  subscribe();
+  routeByRoom();
+}
+
+function subscribe(){
+  const ch = sb.channel('sala:' + S.room.code, { config: { presence: { key: S.meId } } });
+
+  // — jugadores: altas, bajas y fichas ganadas —
+  ch.on('postgres_changes',
+    { event: '*', schema: 'public', table: 'room_players', filter: `room_id=eq.${S.room.id}` },
+    payload => {
+      if (payload.eventType === 'INSERT') {
+        if (!S.players.some(p => p.id === payload.new.id)) S.players.push(payload.new);
+        if (payload.new.id !== S.meId) toast(payload.new.player_name + ' se sentó a la mesa');
+      } else if (payload.eventType === 'UPDATE') {
+        const i = S.players.findIndex(p => p.id === payload.new.id);
+        if (i > -1) S.players[i] = payload.new; else S.players.push(payload.new);
+      } else if (payload.eventType === 'DELETE') {
+        S.players = S.players.filter(p => p.id !== payload.old.id);
+      }
+      S.players.sort((a,b) => new Date(a.joined_at) - new Date(b.joined_at));
+      renderPlayers(); renderBoard();
+    });
+
+  // — sala: estado, turno, pregunta activa y reloj —
+  ch.on('postgres_changes',
+    { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${S.room.id}` },
+    payload => onRoomUpdate(payload.new));
+
+  // — revelado de la respuesta (efímero, no necesita tabla) —
+  ch.on('broadcast', { event: 'reveal' }, ({ payload }) => renderReveal(payload));
+
+  // — respuesta enviada por el jugador de turno: solo el anfitrión la resuelve —
+  ch.on('broadcast', { event: 'answer' }, ({ payload }) => { if (S.isHost) hostResolve(payload); });
+
+  // — presencia: quién sigue conectado —
+  ch.on('presence', { event: 'sync' }, () => {
+    S.online = new Set(Object.keys(ch.presenceState()));
+    renderPlayers(); renderBoard();
+  });
+
+  ch.subscribe(async status => {
+    if (status === 'SUBSCRIBED'){
+      await ch.track({ id: S.meId, at: Date.now() });
+      await loadPlayers();                       // resincroniza por si algo se perdió
+      const { data } = await sb.from('rooms').select('*').eq('id', S.room.id).single();
+      if (data) onRoomUpdate(data);
+    }
+    if (status === 'CHANNEL_ERROR') toast('Conexión inestable, reintentando…');
+  });
+
+  S.channel = ch;
+}
+
+async function loadPlayers(){
+  const { data } = await sb.from('room_players').select('*')
+    .eq('room_id', S.room.id).order('joined_at');
+  S.players = data || [];
+  renderPlayers(); renderBoard();
+}
+
+/* ══════════════ CAMBIOS DE SALA ══════════════ */
+async function onRoomUpdate(room){
+  const prevQ = S.room?.current_question_id;
+  const prevStatus = S.room?.status;
+  S.room = room;
+  S.isHost = room.host_id === S.meId;
+
+  if (room.status === 'lobby'){ routeByRoom(); return; }
+
+  if (room.status === 'finished'){
+    stopTimer(); renderOver(); show('s-over'); return;
+  }
+
+  // partida en curso
+  if (prevStatus !== 'playing') show('s-game');
+
+  if (room.current_question_id && room.current_question_id !== prevQ){
+    S.answered = false;
+    S.phase = 'question';
+    S.answersSeen.clear();
+    const { data: q } = await sb.from('questions').select('*').eq('id', room.current_question_id).single();
+    S.question = q;
+    renderQuestion();
+    startTimer();
+    if (S.isHost) armHostTimeout();
+  } else {
+    renderTurn(); renderBoard();
+  }
+}
+
+function routeByRoom(){
+  if (!S.room) return show('s-entry');
+  if (S.room.status === 'lobby'){ show('s-lobby'); renderPlayers(); }
+  else if (S.room.status === 'playing') show('s-game');
+  else { renderOver(); show('s-over'); }
+}
+
+/* ══════════════ LOBBY ══════════════ */
+$('#btn-copy').onclick = async () => {
+  const url = location.href.split('#')[0] + '#' + S.room.code;
+  try { await navigator.clipboard.writeText(`Únete a mi trivia — código ${S.room.code} · ${url}`); toast('Enlace y código copiados'); }
+  catch { toast('Código: ' + S.room.code); }
+};
+$('#btn-leave-lobby').onclick = leaveRoom;
+$('#btn-leave-game').onclick  = () => { if (confirm('¿Salir de la partida?')) leaveRoom(); };
+$('#btn-again').onclick       = () => location.reload();
+
+function renderPlayers(){
+  const box = $('#lobby-players'); box.innerHTML = '';
+  S.players.forEach(p => {
+    const row = el('div','player');
+    row.innerHTML = `${medallion(p.wedges, 36)}
+      <div style="flex:1;min-width:0">
+        <div class="nm">${esc(p.player_name)}${p.id === S.meId ? ' · tú' : ''}</div>
+        <div class="meta">${p.is_host ? 'Anfitrión' : 'Jugador'}</div>
+      </div>
+      <div class="dot ${S.online.has(p.id) ? '' : 'off'}"></div>`;
+    box.appendChild(row);
+  });
+  $('#lobby-count').textContent = S.players.length + (S.players.length === 1 ? ' jugador' : ' jugadores');
+
+  const canStart = S.isHost && S.players.length >= 1;
+  $('#btn-start').classList.toggle('hidden', !S.isHost);
+  $('#btn-start').disabled = !canStart;
+  $('#lobby-hint').textContent = S.isHost
+    ? 'Comparte el código. Cuando estén todos, reparte.'
+    : 'Esperando a que el anfitrión reparta.';
+}
+
+$('#btn-start').onclick = async () => {
+  $('#btn-start').disabled = true;
+  try { await hostStartGame(); }
+  catch(e){ toast('No se pudo empezar: ' + e.message); $('#btn-start').disabled = false; }
+};
+
+async function leaveRoom(){
+  stopTimer();
+  try {
+    if (S.channel) await sb.removeChannel(S.channel);
+    if (S.meId) await sb.from('room_players').delete().eq('id', S.meId);
+  } catch(e){ /* salir siempre debe funcionar */ }
+  location.hash = '';
+  location.reload();
+}
+
+/* ══════════════ PANTALLA DE JUEGO ══════════════ */
+function renderTurn(){
+  const cur = S.players.find(p => p.id === S.room?.current_player_id);
+  const mine = cur && cur.id === S.meId;
+  const who = $('#turn-who');
+  who.textContent = mine ? 'Es tu turno' : (cur ? 'Turno de ' + cur.player_name : 'Repartiendo…');
+  who.classList.toggle('mine', !!mine);
+
+  const cat = S.catsById[S.room?.current_category_id];
+  const chip = $('#cat-chip');
+  chip.textContent = cat ? cat.name : '···';
+  chip.style.setProperty('--cat', cat ? cat.color : '#666');
+  $('#q-eyebrow').textContent = 'Pregunta ' + (S.room?.round || 1);
+}
+
+function renderQuestion(){
+  renderTurn(); renderBoard();
+  const q = S.question;
+  if (!q) return;
+  $('#q-text').textContent = q.question;
+
+  const mine = S.room.current_player_id === S.meId;
+  const box = $('#q-opts'); box.innerHTML = '';
+  (q.options || []).forEach((opt, i) => {
+    const b = el('button','opt');
+    b.type = 'button';
+    b.dataset.i = i;
+    b.innerHTML = `<span class="key">${'ABCD'[i]}</span><span>${esc(opt)}</span>`;
+    b.disabled = !mine;
+    if (!mine) b.classList.add('dim');
+    b.onclick = () => sendAnswer(i);
+    box.appendChild(b);
+  });
+
+  const v = $('#verdict');
+  v.className = 'verdict wait';
+  v.textContent = mine ? 'Elige tu respuesta antes de que caiga el reloj.' : 'Le toca responder a otro jugador.';
+}
+
+function sendAnswer(i){
+  if (S.answered || S.phase !== 'question') return;
+  S.answered = true;
+  document.querySelectorAll('#q-opts .opt').forEach(b => {
+    b.disabled = true;
+    if (+b.dataset.i === i) b.style.outline = '3px solid var(--brass)';
+  });
+  $('#verdict').textContent = 'Respuesta enviada…';
+  S.channel.send({ type:'broadcast', event:'answer',
+    payload:{ playerId: S.meId, questionId: S.question.id, choice: i } });
+}
+
+function renderReveal(p){
+  S.phase = 'reveal';
+  stopTimer();
+  document.querySelectorAll('#q-opts .opt').forEach(b => {
+    const i = +b.dataset.i;
+    b.disabled = true; b.classList.remove('dim'); b.style.outline = '';
+    if (i === p.correctIndex) b.classList.add('right');
+    else if (i === p.choice) b.classList.add('wrong');
+    else b.classList.add('dim');
+  });
+  const who = S.players.find(x => x.id === p.playerId);
+  const nm = who ? who.player_name : 'El jugador';
+  const v = $('#verdict');
+  if (p.timeout){ v.className = 'verdict no'; v.textContent = 'Se acabó el tiempo. ' + nm + ' se queda sin ficha.'; }
+  else if (p.correct){ v.className = 'verdict ok'; v.textContent = '¡Correcto! ' + nm + ' gana la ficha ' + (S.catsById[p.categoryId]?.name || '') + '.'; }
+  else { v.className = 'verdict no'; v.textContent = 'Fallo de ' + nm + '. La buena era la ' + 'ABCD'[p.correctIndex] + '.'; }
+}
+
+function renderBoard(){
+  const box = $('#board'); if (!box) return;
+  box.innerHTML = '';
+  S.players.forEach(p => {
+    const n = (p.wedges || []).length;
+    const d = el('div','slot' + (p.id === S.room?.current_player_id ? ' turn' : ''));
+    d.innerHTML = `${medallion(p.wedges, 38)}
+      <div style="min-width:0">
+        <div class="nm">${esc(p.player_name)}${p.id === S.meId ? ' · tú' : ''}</div>
+        <div class="cnt">${n}/${WEDGES_TO_WIN} fichas</div>
+      </div>`;
+    box.appendChild(d);
+  });
+}
+
+/* ══════════════ RELOJ (derivado de turn_ends_at) ══════════════ */
+function startTimer(){
+  stopTimer();
+  const bar = $('#timer-bar'), fill = bar.querySelector('i'), num = $('#timer-num');
+  const end = new Date(S.room.turn_ends_at).getTime();
+  const total = TURN_SECONDS * 1000;
+  S.tick = setInterval(() => {
+    const left = Math.max(0, end - Date.now());
+    const f = Math.min(1, left / total);
+    fill.style.transform = `scaleX(${f})`;
+    const secs = Math.ceil(left / 1000);
+    num.textContent = secs + 's';
+    const low = secs <= 5;
+    bar.classList.toggle('low', low); num.classList.toggle('low', low);
+    if (left <= 0) stopTimer();
+  }, 100);
+}
+function stopTimer(){ if (S.tick){ clearInterval(S.tick); S.tick = null; } }
+
+/* ══════════════════════════════════════════════════════════════
+   ②  LÓGICA DE ANFITRIÓN
+   El creador de la sala arbitra: elige categoría y pregunta,
+   valida respuestas, reparte fichas y pasa el turno.
+   El resto de dispositivos solo pinta lo que llega por Realtime.
+   ══════════════════════════════════════════════════════════════ */
+async function hostStartGame(){
+  const first = S.players[0];
+  await hostNewTurn(first.id, 1, []);
+}
+
+async function hostNewTurn(playerId, round, used){
+  const cat = S.cats[Math.floor(Math.random() * S.cats.length)];
+  const q = await pickQuestion(cat.id, used);
+  if (!q){ toast('Se acabaron las preguntas del catálogo'); return; }
+
+  const ends = new Date(Date.now() + TURN_SECONDS * 1000).toISOString();
+  const { error } = await sb.from('rooms').update({
+    status: 'playing',
+    current_player_id: playerId,
+    current_category_id: cat.id,
+    current_question_id: q.id,
+    turn_ends_at: ends,
+    round,
+    used_questions: [...used, q.id]
+  }).eq('id', S.room.id);
+  if (error) throw new Error(error.message);
+}
+
+const QUESTION_LANGUAGE = 'es'; // cambia a 'en' si importaste el paquete de OpenTDB y quieres jugar en inglés
+
+async function pickQuestion(catId, used){
+  const { data } = await sb.from('questions').select('*')
+    .eq('category_id', catId).eq('language', QUESTION_LANGUAGE);
+  if (!data || !data.length) return null;
+  const fresh = data.filter(q => !used.includes(q.id));
+  const pool = fresh.length ? fresh : data;           // si se agotan, se reciclan
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function armHostTimeout(){
+  clearTimeout(S.hostTimeout);
+  const ms = new Date(S.room.turn_ends_at).getTime() - Date.now() + 400;
+  S.hostTimeout = setTimeout(() => {
+    if (S.phase === 'question') hostResolve({ playerId: S.room.current_player_id, questionId: S.room.current_question_id, choice: -1, timeout: true });
+  }, Math.max(400, ms));
+}
+
+async function hostResolve(a){
+  if (!S.isHost || S.phase !== 'question') return;
+  if (a.questionId !== S.room.current_question_id) return;      // respuesta de un turno viejo
+  if (a.playerId !== S.room.current_player_id) return;          // no es quien tiene el turno
+  if (S.answersSeen.has(a.questionId)) return;                  // ya resuelto
+  S.answersSeen.add(a.questionId);
+  clearTimeout(S.hostTimeout);
+  S.phase = 'reveal';
+
+  const q = S.question;
+  const correct = !a.timeout && a.choice === q.correct_index;
+  const catId = S.room.current_category_id;
+  const cat = S.catsById[catId];
+
+  const player = S.players.find(p => p.id === a.playerId);
+  let wedges = player?.wedges || [];
+  if (correct && cat && !wedges.includes(cat.slug)){
+    wedges = [...wedges, cat.slug];
+    await sb.from('room_players')
+      .update({ wedges, score: (player.score || 0) + 1 })
+      .eq('id', a.playerId);
+  } else if (correct){
+    await sb.from('room_players').update({ score: (player.score || 0) + 1 }).eq('id', a.playerId);
+  }
+
+  const payload = { playerId: a.playerId, choice: a.choice, correctIndex: q.correct_index,
+                    correct, timeout: !!a.timeout, categoryId: catId };
+  await S.channel.send({ type:'broadcast', event:'reveal', payload });
+  renderReveal(payload);
+
+  // ¿ganó?
+  if (wedges.length >= WEDGES_TO_WIN){
+    setTimeout(() => sb.from('rooms').update({ status:'finished', winner_id: a.playerId }).eq('id', S.room.id), REVEAL_MS);
+    return;
+  }
+
+  // siguiente turno
+  setTimeout(async () => {
+    const alive = S.players;
+    if (!alive.length) return;
+    let nextId = a.playerId;
+    if (!(correct && PLAY_AGAIN)){
+      const i = alive.findIndex(p => p.id === a.playerId);
+      nextId = alive[(i + 1) % alive.length].id;
+    }
+    try { await hostNewTurn(nextId, (S.room.round || 1) + 1, S.room.used_questions || []); }
+    catch(e){ toast('Error al pasar turno: ' + e.message); }
+  }, REVEAL_MS);
+}
+
+/* ══════════════ FINAL ══════════════ */
+function renderOver(){
+  const w = S.players.find(p => p.id === S.room.winner_id);
+  $('#winner-name').textContent = w ? w.player_name : 'Sin ganador';
+  $('#winner-sub').textContent = w
+    ? (w.id === S.meId ? 'Completaste las seis fichas. Tuyo es el tablero.' : 'completó las seis fichas.')
+    : 'La partida se cerró antes de tiempo.';
+  $('#winner-medal').innerHTML = medallion(w?.wedges || [], 120);
+
+  const box = $('#final-players'); box.innerHTML = '';
+  [...S.players].sort((a,b) => (b.wedges?.length||0) - (a.wedges?.length||0)).forEach(p => {
+    const row = el('div','player' + (p.id === S.room.winner_id ? ' turn' : ''));
+    row.innerHTML = `${medallion(p.wedges, 36)}
+      <div style="flex:1;min-width:0">
+        <div class="nm">${esc(p.player_name)}${p.id === S.meId ? ' · tú' : ''}</div>
+        <div class="meta">${(p.wedges||[]).length} de ${WEDGES_TO_WIN} fichas · ${p.score||0} aciertos</div>
+      </div>`;
+    box.appendChild(row);
+  });
+}
+
+/* ══════════════ SALIDA LIMPIA ══════════════
+   Al cerrar la pestaña se suelta la presencia: el resto de la mesa
+   ve el punto gris al instante. La fila del jugador se conserva para
+   que pueda volver con el mismo código sin perder sus fichas.        */
+window.addEventListener('pagehide', () => {
+  try { S.channel?.untrack(); } catch(e){}
+});
+
+// Atajos de teclado A–D para responder
+document.addEventListener('keydown', e => {
+  const i = 'abcd'.indexOf(e.key.toLowerCase());
+  if (i > -1 && $('#s-game').classList.contains('on')){
+    const b = document.querySelector(`#q-opts .opt[data-i="${i}"]`);
+    if (b && !b.disabled) b.click();
+  }
+});
+</script>
+</body>
+</html>
